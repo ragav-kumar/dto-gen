@@ -1,5 +1,6 @@
 namespace DtoGen.Dtos;
 
+[GenerateDtos]
 public class PersonDto
 {
     public int Id { get; set; }

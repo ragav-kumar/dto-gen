@@ -1,5 +1,6 @@
 namespace DtoGen.Dtos;
 
+[GenerateDtos]
 public class OrderDto
 {
     public string OrderNumber { get; set; }

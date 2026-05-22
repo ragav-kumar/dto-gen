@@ -23,10 +23,17 @@ namespace DtoGen.Console
                 Currency = "USD"
             };
 
+            PatchPersonDto patchPerson = new PatchPersonDto
+            {
+                FirstName = "Augusta Ada",
+                Email = "augusta.ada@example.com"
+            };
+
             System.Console.WriteLine("DTO sample output");
             System.Console.WriteLine($"Customer: {person.FirstName} {person.LastName} ({person.Email})");
             System.Console.WriteLine($"Order: {order.OrderNumber} for customer #{order.CustomerId}");
             System.Console.WriteLine($"Total: {order.Currency} {order.TotalAmount:F2}");
+            System.Console.WriteLine($"Patch has first name: {patchPerson.FirstName.HasValue}");
         }
     }
 }
