@@ -1,6 +1,6 @@
 namespace DtoGen.Dtos;
 
-public sealed class PersonDto
+public class PersonDto
 {
     public int Id { get; set; }
     public string FirstName { get; set; }

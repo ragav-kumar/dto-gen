@@ -1,6 +1,6 @@
 namespace DtoGen.Dtos;
 
-public sealed class OrderDto
+public class OrderDto
 {
     public string OrderNumber { get; set; }
     public int CustomerId { get; set; }
