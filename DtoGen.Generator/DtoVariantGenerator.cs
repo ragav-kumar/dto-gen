@@ -10,6 +10,7 @@ namespace DtoGen.Generator;
 public sealed class DtoVariantGenerator : IIncrementalGenerator
 {
     private const string AttributeMetadataName = "DtoGen.Dtos.GenerateDtosAttribute";
+    private const string LiteAttributeMetadataName = "DtoGen.Dtos.LiteAttribute";
 
     private static readonly SymbolDisplayFormat TypeNameFormat = new(
         globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Included,
@@ -34,7 +35,7 @@ public sealed class DtoVariantGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(analysisResults, static (productionContext, results) =>
         {
-            IDtoVariantEmitter[] emitters = [new PatchDtoVariantEmitter()];
+            IDtoVariantEmitter[] emitters = [new PatchDtoVariantEmitter(), new LiteDtoVariantEmitter()];
 
             foreach (var result in results)
             {
@@ -101,7 +102,8 @@ public sealed class DtoVariantGenerator : IIncrementalGenerator
                 property.SetMethod.DeclaredAccessibility == Accessibility.Public)
             .Select(static property => new DtoPropertyModel(
                 property.Name,
-                property.Type.ToDisplayString(TypeNameFormat)))
+                property.Type.ToDisplayString(TypeNameFormat),
+                property.GetAttributes().Any(static attribute => attribute.AttributeClass?.ToDisplayString() == LiteAttributeMetadataName)))
             .ToArray();
 
         var dtoType = new DtoTypeModel(

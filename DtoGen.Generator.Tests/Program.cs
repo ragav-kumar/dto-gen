@@ -7,6 +7,8 @@ var tests = new (string Name, Action Run)[]
 {
     ("Annotated DTO emits patch type in same namespace", EmitsPatchTypeInSameNamespace),
     ("Patch properties use Optional wrappers", WrapsPropertiesInOptional),
+    ("Lite properties emit Lite read DTO", EmitsLiteDtoFromTaggedProperties),
+    ("Lite DTO is skipped when no properties are tagged", SkipsLiteDtoWhenNoPropertiesAreTagged),
     ("Unannotated DTO does not emit variants", SkipsUnannotatedTypes),
     ("Unsupported properties are excluded", ExcludesUnsupportedProperties),
     ("Multiple DTOs generate deterministically", GeneratesMultipleDtosDeterministically),
@@ -52,6 +54,9 @@ static void EmitsPatchTypeInSameNamespace()
         [System.AttributeUsage(System.AttributeTargets.All)]
         public sealed class GenerateDtosAttribute : System.Attribute {}
 
+        [System.AttributeUsage(System.AttributeTargets.Property)]
+        public sealed class LiteAttribute : System.Attribute {}
+
         public struct Optional<T> {}
 
         [GenerateDtos]
@@ -76,6 +81,9 @@ static void WrapsPropertiesInOptional()
         [System.AttributeUsage(System.AttributeTargets.All)]
         public sealed class GenerateDtosAttribute : System.Attribute {}
 
+        [System.AttributeUsage(System.AttributeTargets.Property)]
+        public sealed class LiteAttribute : System.Attribute {}
+
         public struct Optional<T> {}
 
         [GenerateDtos]
@@ -93,6 +101,66 @@ static void WrapsPropertiesInOptional()
     AssertContains("global::DtoGen.Dtos.Optional<string?> Email", generated, "Nullable reference annotations should be preserved.");
 }
 
+static void EmitsLiteDtoFromTaggedProperties()
+{
+    var result = RunGenerator("""
+        #nullable enable
+        namespace DtoGen.Dtos;
+
+        [System.AttributeUsage(System.AttributeTargets.All)]
+        public sealed class GenerateDtosAttribute : System.Attribute {}
+
+        [System.AttributeUsage(System.AttributeTargets.Property)]
+        public sealed class LiteAttribute : System.Attribute {}
+
+        public struct Optional<T> {}
+
+        [GenerateDtos]
+        public class PersonDto
+        {
+            [Lite]
+            public int Id { get; set; }
+
+            public string Name { get; set; } = string.Empty;
+
+            [Lite]
+            public string? Email { get; set; }
+        }
+        """);
+
+    AssertEqual(2, result.GeneratedSources.Count, "Expected patch and lite generated sources.");
+    var liteGenerated = Single(result.GeneratedSources.Where(static source => source.Contains("LitePersonDto", StringComparison.Ordinal)).ToArray());
+    AssertContains("public sealed class LitePersonDto", liteGenerated, "Generated lite type name mismatch.");
+    AssertContains("public int Id { get; set; }", liteGenerated, "Lite property should keep original type.");
+    AssertContains("public string? Email { get; set; }", liteGenerated, "Lite DTO should preserve nullable annotations.");
+    AssertDoesNotContain("Name", liteGenerated, "Non-lite properties should be excluded from Lite DTO.");
+    AssertDoesNotContain("Optional<", liteGenerated, "Lite DTO should be a read DTO, not a patch DTO.");
+}
+
+static void SkipsLiteDtoWhenNoPropertiesAreTagged()
+{
+    var result = RunGenerator("""
+        namespace DtoGen.Dtos;
+
+        [System.AttributeUsage(System.AttributeTargets.All)]
+        public sealed class GenerateDtosAttribute : System.Attribute {}
+
+        [System.AttributeUsage(System.AttributeTargets.Property)]
+        public sealed class LiteAttribute : System.Attribute {}
+
+        public struct Optional<T> {}
+
+        [GenerateDtos]
+        public class PersonDto
+        {
+            public int Id { get; set; }
+        }
+        """);
+
+    AssertEqual(1, result.GeneratedSources.Count, "Expected only patch DTO when no lite properties are tagged.");
+    AssertDoesNotContain("LitePersonDto", string.Join(Environment.NewLine, result.GeneratedSources), "Lite DTO should not be generated.");
+}
+
 static void SkipsUnannotatedTypes()
 {
     var result = RunGenerator("""
@@ -100,6 +168,9 @@ static void SkipsUnannotatedTypes()
 
         [System.AttributeUsage(System.AttributeTargets.All)]
         public sealed class GenerateDtosAttribute : System.Attribute {}
+
+        [System.AttributeUsage(System.AttributeTargets.Property)]
+        public sealed class LiteAttribute : System.Attribute {}
 
         public struct Optional<T> {}
 
@@ -119,6 +190,9 @@ static void ExcludesUnsupportedProperties()
 
         [System.AttributeUsage(System.AttributeTargets.All)]
         public sealed class GenerateDtosAttribute : System.Attribute {}
+
+        [System.AttributeUsage(System.AttributeTargets.Property)]
+        public sealed class LiteAttribute : System.Attribute {}
 
         public struct Optional<T> {}
 
@@ -151,6 +225,9 @@ static void GeneratesMultipleDtosDeterministically()
         [System.AttributeUsage(System.AttributeTargets.All)]
         public sealed class GenerateDtosAttribute : System.Attribute {}
 
+        [System.AttributeUsage(System.AttributeTargets.Property)]
+        public sealed class LiteAttribute : System.Attribute {}
+
         public struct Optional<T> {}
 
         [GenerateDtos]
@@ -162,14 +239,16 @@ static void GeneratesMultipleDtosDeterministically()
         [GenerateDtos]
         internal class OrderDto
         {
+            [Lite]
             public string Number { get; set; } = string.Empty;
         }
         """);
 
     var hintNames = result.HintNames.OrderBy(static value => value, StringComparer.Ordinal).ToArray();
-    AssertEqual(2, hintNames.Length, "Expected one generated file per DTO.");
-    AssertEqual("DtoGen.Dtos.PatchOrderDto.g.cs", hintNames[0], "Unexpected hint name ordering.");
-    AssertEqual("DtoGen.Dtos.PatchPersonDto.g.cs", hintNames[1], "Unexpected hint name ordering.");
+    AssertEqual(3, hintNames.Length, "Expected patch DTO per source DTO and one lite DTO.");
+    AssertEqual("DtoGen.Dtos.LiteOrderDto.g.cs", hintNames[0], "Unexpected hint name ordering.");
+    AssertEqual("DtoGen.Dtos.PatchOrderDto.g.cs", hintNames[1], "Unexpected hint name ordering.");
+    AssertEqual("DtoGen.Dtos.PatchPersonDto.g.cs", hintNames[2], "Unexpected hint name ordering.");
 }
 
 static void ReportsDiagnosticsForUnsupportedTargets()
@@ -179,6 +258,9 @@ static void ReportsDiagnosticsForUnsupportedTargets()
 
         [System.AttributeUsage(System.AttributeTargets.All)]
         public sealed class GenerateDtosAttribute : System.Attribute {}
+
+        [System.AttributeUsage(System.AttributeTargets.Property)]
+        public sealed class LiteAttribute : System.Attribute {}
 
         public struct Optional<T> {}
 
